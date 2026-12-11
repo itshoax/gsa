@@ -56,3 +56,6 @@ def _simulate_latency():
 def _simulate_timeout():
   if random.random() < settings.timeout_rate:
     raise UpstreamTimeout("get_account_state timed out")
+
+# print(get_account_state('CUST-2000'))
+# print(raise_service_request('CUST-2000', "CARDS_URGENT", "NA"))
