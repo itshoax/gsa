@@ -4,8 +4,6 @@ import time
 import uuid
 from pathlib import Path
 
-from gsa.schemas import Account
-
 ACCOUNTS = Path(__file__).parents[2] / "data" / "accounts.json"
 LATENCY = 0.4
 QUEUES = {
