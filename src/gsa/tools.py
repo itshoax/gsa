@@ -3,6 +3,7 @@ import random
 import time
 import uuid
 from pathlib import Path
+from gsa.config import settings
 
 ACCOUNTS = Path(__file__).parents[2] / "data" / "accounts.json"
 LATENCY = 0.4
@@ -53,5 +54,5 @@ def _simulate_latency():
   time.sleep(LATENCY)
 
 def _simulate_timeout():
-  if random.random() < 1 / 12:
+  if random.random() < settings.timeout_rate:
     raise UpstreamTimeout("get_account_state timed out")
