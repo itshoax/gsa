@@ -16,6 +16,6 @@ class Settings(BaseSettings):
   primary_model: str = "gpt-5.4-mini"
   fallback_model: str = "gemini-2.5-flash"
   llm_timeout: float = 20
-  prompt_version: str = "v1"
+  prompt_version: str = "v2"
 
 settings = Settings()
