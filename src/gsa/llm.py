@@ -8,6 +8,7 @@ from pydantic import BaseModel, ValidationError
 
 from gsa.config import settings
 from gsa.schemas import Claim
+from gsa.tracing import error as trace_error
 
 PROMPTS = Path(__file__).parents[2] / "prompts"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
@@ -63,6 +64,7 @@ def answer_from_policy(question: str, chunks: list[dict], account: dict | None) 
         input_tokens=reply.usage.prompt_tokens,
         output_tokens=reply.usage.completion_tokens,
       )
-    except (OpenAIError, ValidationError) as error:
-      log.warning("model %s failed: %s", model, type(error).__name__)
+    except (OpenAIError, ValidationError) as e:
+      trace_error(f"{model}: {type(e).__name__}")
+      log.warning("model %s failed: %s", model, type(e).__name__)
   raise LLMUnavailable

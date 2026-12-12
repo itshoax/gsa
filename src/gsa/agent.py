@@ -8,6 +8,7 @@ from gsa.retrieval import search
 from gsa.rules import classify, claim, decide
 from gsa.schemas import Account, Claim, Decision, Response
 from gsa.tools import CustomerNotFound, UpstreamTimeout, get_account_state, raise_service_request
+from gsa.tracing import error, note, stage, trace
 
 NEEDS_ACCOUNT = {"limit", "annual_fee"}
 ATTEMPTS = 2
@@ -18,8 +19,10 @@ def fetch_account(customer_id: str) -> dict | None:
   """None after repeated timeouts. Bad data raises: we never decide on it."""
   for _ in range(ATTEMPTS):
     try:
-      record = get_account_state(customer_id)
+      with stage("account"):
+        record = get_account_state(customer_id)
     except UpstreamTimeout:
+      error("account: UpstreamTimeout")
       continue
     Account.model_validate(record)
     return record
@@ -48,13 +51,20 @@ def grounded(claims: list[Claim], chunks: list[dict], record: dict | None) -> bo
 
 
 def from_policy(question: str, record: dict | None) -> Decision:
-  chunks = search(question)
+  with stage("retrieval"):
+    chunks = search(question)
+  note(chunks=[c["id"] for c in chunks])
   # only what a policy answer needs: no name, id, score or flags leave the machine
   shared = {k: record[k] for k in SHARED_FIELDS} if record else None
-  claims = llm.answer_from_policy(question, chunks, shared).claims
+  with stage("llm"):
+    result = llm.answer_from_policy(question, chunks, shared)
+  claims = result.claims
+  note(model=result.model, input_tokens=result.input_tokens, output_tokens=result.output_tokens)
   # fail closed: one bad claim rejects the whole answer
   if claims and grounded(claims, chunks, shared):
     return Decision(outcome="answer", claims=claims)
+  if claims:
+    error("grounding: claim rejected")
   return Decision(outcome="refuse", queue="GENERAL")
 
 
@@ -63,7 +73,8 @@ def respond(decision: Decision, customer_id: str, question: str, unavailable: bo
   request_id = None
   if decision.queue:
     # ponytail: no idempotency, so a repeated message opens a second ticket
-    ticket = raise_service_request(customer_id, decision.queue, question[:200])
+    with stage("ticket"):
+      ticket = raise_service_request(customer_id, decision.queue, question[:200])
     request_id = ticket["request_id"]
     days = max(1, ticket["sla_hours"] // 24)
     claims.append(claim(f"Reference {request_id}: our team will act within {days} working day(s).",
@@ -84,10 +95,16 @@ def respond(decision: Decision, customer_id: str, question: str, unavailable: bo
 
 def answer(customer_id: str, question: str) -> Response:
   # either tool can find the id unknown: after a timeout, the ticket is the first to notice
-  try:
-    return handle(customer_id, question)
-  except CustomerNotFound:
-    return Response(outcome="refuse", message="I couldn't find that customer account.")
+  # ponytail: the raw question is logged; redact personal data before this goes near a bank
+  with trace(customer_id=customer_id, question=question[:200]):
+    try:
+      response = handle(customer_id, question)
+    except CustomerNotFound:
+      error("CustomerNotFound")
+      response = Response(outcome="refuse", message="I couldn't find that customer account.")
+    note(outcome=response.outcome, queue=response.queue, ticket=response.request_id,
+         citations=sorted({i for c in response.claims for i in c.citations}))
+    return response
 
 
 def handle(customer_id: str, question: str) -> Response:
