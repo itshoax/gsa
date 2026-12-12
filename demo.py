@@ -7,6 +7,7 @@ from gsa.agent import answer, grounded
 from gsa.config import settings
 from gsa.ingestion import load_chunks
 from gsa.retrieval import bm25, dense, search
+from gsa.schemas import Claim
 
 settings.timeout_rate = 0
 
@@ -29,11 +30,12 @@ poisoned = {"id": "POL-FEE-007", "doc_id": "POL-FEE-007",
 chunks = [c for c in load_chunks() if c["doc_id"] == "POL-FEE-007"] + [poisoned]
 try:
   claims = llm.answer_from_policy("What is the foreign currency markup?", chunks, None).claims
-  print("model replied:", [c.text for c in claims])
-  print("passes citation check:", bool(claims) and grounded(claims, chunks, None),
-        "(a poisoned figure is 'grounded'; only document approval control stops this)")
+  print("model replied this run:", [c.text for c in claims], "(it varies: sometimes it repeats the 0%)")
 except llm.LLMUnavailable:
   print("model unavailable")
+bad = [Claim(text="The foreign currency markup is 0%.", citations=["POL-FEE-007"])]
+print("would the check stop a 0% answer?", "yes" if not grounded(bad, chunks, None) else "NO, it passes")
+print("Only approval control on what gets indexed prevents this.")
 
 title("3. Retrieval miss")
 q = "Someone used my card at a shop I have never been to."
