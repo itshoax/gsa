@@ -44,7 +44,8 @@ def grounded(claims: list[Claim], chunks: list[dict], record: dict | None) -> bo
   if record:
     sources["account"] = " ".join(str(v) for v in record.values())
   return all(
-    set(cl.citations) <= sources.keys()
+    "score" not in cl.text.lower()  # internal thresholds sit in the corpus and must not reach a customer
+    and set(cl.citations) <= sources.keys()
     and numbers(cl.text) <= numbers(" ".join(sources[i] for i in cl.citations))
     for cl in claims
   )

@@ -1,7 +1,7 @@
 [project]
 name = "gsa"
 version = "0.1.0"
-description = "Add your description here"
+description = "Grounded service agent for bank card questions"
 readme = "README.md"
 authors = [
     { email = "hoaxlabs@noreply.codeberg.org" }
@@ -13,9 +13,6 @@ dependencies = [
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
 ]
-
-[project.scripts]
-gsa = "gsa:main"
 
 [build-system]
 requires = ["uv_build>=0.12.3,<0.13.0"]
